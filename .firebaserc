@@ -1,0 +1,28 @@
+{
+  "projects": {
+    "default": "gatepass-2652c"
+  },
+  "targets": {
+    "demo-project": {
+      "hosting": {
+        "student": [
+          "student"
+        ],
+        "warden": [
+          "warden"
+        ]
+      }
+    },
+    "gatepass-2652c": {
+      "hosting": {
+        "student": [
+          "gatepass-2652c"
+        ],
+        "warden": [
+          "gatepass-2652c-warden"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}
