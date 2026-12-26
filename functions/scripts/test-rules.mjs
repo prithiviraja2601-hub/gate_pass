@@ -58,6 +58,16 @@ beforeEach(async () => {
       year: 2,
       status: "Leave granted",
     });
+    await setDoc(doc(db, "staff", "WARDEN01"), {
+      staffId: "WARDEN01",
+      name: "Chief Warden",
+      role: "warden",
+    });
+    await setDoc(doc(db, "staff", "GATE01"), {
+      staffId: "GATE01",
+      name: "Gate Watchman",
+      role: "watchman",
+    });
     await setDoc(doc(db, "leaves", "leave1"), {
       secId: "22CS001",
       fromDate: "2026-12-25",
@@ -150,24 +160,28 @@ describe("Firestore security rules", () => {
     }
   });
 
-  it("allows watchman to read gateLogs but not students or leaves", async () => {
+  it("allows watchman to read gateLogs and own staff profile, but not students or leaves", async () => {
     const db = testEnv
       .authenticatedContext("uid-g1", { role: "watchman", staffId: "GATE01" })
       .firestore();
 
     await assertSucceeds(getDocs(collection(db, "gateLogs")));
     await assertSucceeds(getDoc(doc(db, "config", "gate")));
+    await assertSucceeds(getDoc(doc(db, "staff", "GATE01")));
+    await assertFails(getDoc(doc(db, "staff", "WARDEN01")));
+    await assertFails(getDocs(collection(db, "staff")));
     await assertFails(getDoc(doc(db, "students", "22CS001")));
     await assertFails(getDocs(collection(db, "students")));
     await assertFails(getDoc(doc(db, "leaves", "leave1")));
   });
 
-  it("allows warden to read students, leaves, devices, gateLogs, and config", async () => {
+  it("allows warden to read students, staff, leaves, devices, gateLogs, and config", async () => {
     const db = testEnv
       .authenticatedContext("uid-w1", { role: "warden", staffId: "WARDEN01" })
       .firestore();
 
     await assertSucceeds(getDocs(collection(db, "students")));
+    await assertSucceeds(getDocs(collection(db, "staff")));
     await assertSucceeds(getDocs(collection(db, "leaves")));
     await assertSucceeds(getDocs(collection(db, "devices")));
     await assertSucceeds(getDocs(collection(db, "gateLogs")));

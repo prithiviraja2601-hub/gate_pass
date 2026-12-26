@@ -21,6 +21,14 @@ service cloud.firestore {
       allow create, update, delete: if false;
     }
 
+    // Staff profiles (warden and watchman). No passwords stored here.
+    match /staff/{staffId} {
+      allow get: if isRole('warden')
+        || (isRole('watchman') && request.auth.token.staffId == staffId);
+      allow list: if isRole('warden');
+      allow create, update, delete: if false;
+    }
+
     match /leaves/{leaveId} {
       allow get, list: if isRole('warden')
         || (isRole('student') && resource.data.secId == request.auth.token.secId);

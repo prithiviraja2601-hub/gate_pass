@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cloud_functions/cloud_functions.dart';
 
 import '../models/gate_log_record.dart';
+import 'backend_client.dart';
 import 'device_security_service.dart';
 
 class GateFailure implements Exception {
@@ -46,14 +46,14 @@ class ScanOutcome {
 
 class GateService {
   GateService({
-    FirebaseFunctions? functions,
+    BackendClient? backend,
     FirebaseFirestore? firestore,
     DeviceSecurityService? deviceSecurity,
-  })  : _functions = functions ?? FirebaseFunctions.instance,
+  })  : _backend = backend ?? BackendClient(),
         _firestore = firestore ?? FirebaseFirestore.instance,
         _deviceSecurity = deviceSecurity ?? DeviceSecurityService();
 
-  final FirebaseFunctions _functions;
+  final BackendClient _backend;
   final FirebaseFirestore _firestore;
   final DeviceSecurityService _deviceSecurity;
 
@@ -61,16 +61,17 @@ class GateService {
 
   Future<GateQrToken> issueGateQrToken() async {
     try {
-      final callable = _functions.httpsCallable('issueGateQrToken');
-      final result = await callable.call<dynamic>(const <String, dynamic>{});
-      final data = Map<String, dynamic>.from(result.data as Map);
+      final data = await _backend.call(
+        'issueGateQrToken',
+        const <String, dynamic>{},
+      );
       return GateQrToken(
         token: data['token'] as String,
         expiresAtMs: (data['expiresAtMs'] as num).toInt(),
         ttlSeconds: ((data['ttlSeconds'] as num?) ?? 30).toInt(),
       );
-    } on FirebaseFunctionsException catch (e) {
-      throw GateFailure(e.message ?? 'Could not issue gate QR (${e.code}).');
+    } on BackendException catch (e) {
+      throw GateFailure(e.message);
     } catch (e) {
       throw GateFailure('Could not issue gate QR: $e');
     }
@@ -92,15 +93,15 @@ class GateService {
         forceReset: existing != null,
       );
 
-      final beginRes = await _functions
-          .httpsCallable('beginDeviceRegistration')
-          .call<dynamic>({'deviceId': keyInfo.deviceId});
-      final beginData = Map<String, dynamic>.from(beginRes.data as Map);
+      final beginData = await _backend.call(
+        'beginDeviceRegistration',
+        {'deviceId': keyInfo.deviceId},
+      );
       final options = Map<String, dynamic>.from(beginData['options'] as Map);
 
       final attestation = await _deviceSecurity.createWebAuthnCredential(options);
 
-      await _functions.httpsCallable('finishDeviceRegistration').call<dynamic>({
+      await _backend.call('finishDeviceRegistration', {
         'deviceId': keyInfo.deviceId,
         'publicKeySpkiBase64': keyInfo.publicKeySpkiBase64,
         'attestationResponse': attestation,
@@ -109,8 +110,8 @@ class GateService {
       return keyInfo.deviceId;
     } on GateFailure {
       rethrow;
-    } on FirebaseFunctionsException catch (e) {
-      throw GateFailure(e.message ?? 'Device registration failed (${e.code}).');
+    } on BackendException catch (e) {
+      throw GateFailure(e.message);
     } catch (e) {
       throw GateFailure('Device registration failed: $e');
     }
@@ -125,18 +126,17 @@ class GateService {
       }
       final deviceId = state.deviceId;
 
-      final beginRes = await _functions
-          .httpsCallable('beginGateScanAssertion')
-          .call<dynamic>({'deviceId': deviceId});
-      final beginData = Map<String, dynamic>.from(beginRes.data as Map);
+      final beginData = await _backend.call(
+        'beginGateScanAssertion',
+        {'deviceId': deviceId},
+      );
       final options = Map<String, dynamic>.from(beginData['options'] as Map);
 
       final assertion = await _deviceSecurity.getWebAuthnAssertion(options);
       final signatureBase64 = await _deviceSecurity.signPayload('$token|$deviceId');
       final position = await _deviceSecurity.getCurrentPosition();
 
-      final callable = _functions.httpsCallable('scanGateQr');
-      final result = await callable.call<dynamic>({
+      final data = await _backend.call('scanGateQr', {
         'token': token,
         'deviceId': deviceId,
         'signatureBase64': signatureBase64,
@@ -144,7 +144,6 @@ class GateService {
         if (position != null) 'latitude': position.latitude,
         if (position != null) 'longitude': position.longitude,
       });
-      final data = Map<String, dynamic>.from(result.data as Map);
       return ScanOutcome(
         allowed: (data['allowed'] as bool?) ?? false,
         action: (data['action'] as String?) ?? '',
@@ -156,8 +155,8 @@ class GateService {
       );
     } on GateFailure {
       rethrow;
-    } on FirebaseFunctionsException catch (e) {
-      throw GateFailure(e.message ?? 'Scan failed (${e.code}).');
+    } on BackendException catch (e) {
+      throw GateFailure(e.message);
     } catch (e) {
       throw GateFailure('Scan failed: $e');
     }

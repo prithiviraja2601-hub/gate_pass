@@ -9,7 +9,8 @@
     "deploy": "firebase deploy --only functions",
     "logs": "firebase functions:log",
     "seed:emulator": "node scripts/seed-emulator.mjs",
-    "test:rules": "node --test scripts/test-rules.mjs"
+    "test:rules": "node --test scripts/test-rules.mjs",
+    "migrate:prod": "node scripts/migrate-production-auth.mjs"
   },
   "engines": {
     "node": "20"

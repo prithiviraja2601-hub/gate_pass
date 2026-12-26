@@ -1,4 +1,4 @@
-import 'package:cloud_functions/cloud_functions.dart';
+import 'backend_client.dart';
 
 class WardenFailure implements Exception {
   WardenFailure(this.message);
@@ -21,10 +21,10 @@ class FestivalLeaveResult {
 }
 
 class WardenService {
-  WardenService({FirebaseFunctions? functions})
-      : _functions = functions ?? FirebaseFunctions.instance;
+  WardenService({BackendClient? backend})
+      : _backend = backend ?? BackendClient();
 
-  final FirebaseFunctions _functions;
+  final BackendClient _backend;
 
   Future<T> _call<T>(
     String name,
@@ -32,15 +32,10 @@ class WardenService {
     T Function(Map<String, dynamic> data) parse,
   ) async {
     try {
-      final callable = _functions.httpsCallable(name);
-      final result = await callable.call<dynamic>(payload);
-      final raw = result.data;
-      if (raw is Map) {
-        return parse(Map<String, dynamic>.from(raw));
-      }
-      return parse(const <String, dynamic>{});
-    } on FirebaseFunctionsException catch (error) {
-      throw WardenFailure(error.message ?? 'Action failed (${error.code}).');
+      final data = await _backend.call(name, payload);
+      return parse(data);
+    } on BackendException catch (error) {
+      throw WardenFailure(error.message);
     } catch (error) {
       throw WardenFailure('Action failed: $error');
     }

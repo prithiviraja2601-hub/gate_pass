@@ -10,9 +10,8 @@ import '../firebase_options.dart';
 /// `--dart-define=USE_EMULATOR=false`.
 const bool kUseFirebaseEmulator = bool.fromEnvironment(
   'USE_EMULATOR',
-  defaultValue: true,
+  defaultValue: false,
 );
-
 const String kEmulatorHost = 'localhost';
 
 bool _emulatorsConnected = false;
@@ -23,7 +22,7 @@ Future<void> initFirebase() async {
       options: DefaultFirebaseOptions.currentPlatform,
     );
   }
-  if (!kUseFirebaseEmulator || _emulatorsConnected) return;
+  if (kReleaseMode || !kUseFirebaseEmulator || _emulatorsConnected) return;
 
   await FirebaseAuth.instance.useAuthEmulator(kEmulatorHost, 9099);
   FirebaseFirestore.instance.useFirestoreEmulator(kEmulatorHost, 8080);
