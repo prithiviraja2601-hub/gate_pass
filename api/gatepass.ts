@@ -31,10 +31,19 @@ function ensureAdmin() {
   if (!raw) {
     throw new ApiError(500, "failed-precondition", "FIREBASE_SERVICE_ACCOUNT_JSON is not configured on Vercel.");
   }
-  const jsonText = raw.startsWith("{")
-    ? raw
-    : Buffer.from(raw, "base64").toString("utf8");
-  const serviceAccount = JSON.parse(jsonText);
+  let serviceAccount: Record<string, unknown>;
+  try {
+    const jsonText = raw.startsWith("{")
+      ? raw
+      : Buffer.from(raw, "base64").toString("utf8");
+    serviceAccount = JSON.parse(jsonText) as Record<string, unknown>;
+  } catch {
+    throw new ApiError(
+      500,
+      "invalid-env",
+      `FIREBASE_SERVICE_ACCOUNT_JSON in Vercel could not be parsed (length=${raw.length}, isJson=${raw.startsWith("{")}). Replace it with base64 of gatepass-sa.json and redeploy.`,
+    );
+  }
   initializeApp({ credential: cert(serviceAccount) });
 }
 
