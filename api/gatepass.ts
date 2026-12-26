@@ -27,11 +27,14 @@ const ALLOWED_ORIGINS = new Set([
 
 function ensureAdmin() {
   if (getApps().length > 0) return;
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
+  const raw = process.env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
   if (!raw) {
     throw new ApiError(500, "failed-precondition", "FIREBASE_SERVICE_ACCOUNT_JSON is not configured on Vercel.");
   }
-  const serviceAccount = JSON.parse(raw);
+  const jsonText = raw.startsWith("{")
+    ? raw
+    : Buffer.from(raw, "base64").toString("utf8");
+  const serviceAccount = JSON.parse(jsonText);
   initializeApp({ credential: cert(serviceAccount) });
 }
 
