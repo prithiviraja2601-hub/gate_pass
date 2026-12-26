@@ -6,14 +6,15 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
 } from "@simplewebauthn/server";
-import type {
-  AuthenticationResponseJSON,
-  AuthenticatorTransportFuture,
-  RegistrationResponseJSON,
-} from "@simplewebauthn/server/esm/deps.js";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
+
+type RegistrationResponseJSON = Parameters<typeof verifyRegistrationResponse>[0]["response"];
+type AuthenticationResponseJSON = Parameters<typeof verifyAuthenticationResponse>[0]["response"];
+type AuthenticatorTransportFuture = NonNullable<
+  Parameters<typeof verifyAuthenticationResponse>[0]["credential"]["transports"]
+>[number];
 
 const KOLKATA_TZ = "Asia/Kolkata";
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
